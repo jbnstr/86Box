@@ -386,17 +386,28 @@ kbd_adddata_ex(uint16_t val)
 /* FE2010A configuration bits 7-6 pick a 9.54, 7.16 or 4.77 MHz clock; the
    selected CPU speed stands in for the crystal and caps it. */
 static void
-kbd_fe2010_set_speed(const xtkbd_t *kbd)
+kbd_fe2010_write_config(xtkbd_t *kbd, uint8_t written)
 {
-    uint32_t speed   = (kbd->cfg & 0x80) ? 9545456 : ((kbd->cfg & 0x40) ? 7159092 : 4772728);
-    int      new_cpu = 0;
+    uint8_t  old_cfg  = kbd->cfg;
+    uint32_t previous = cpu_s->rspeed;
+    int      new_cpu  = 0;
 
+    /* The lock bit only protects bits 0-4. */
+    if (old_cfg & 0x08)
+        kbd->cfg = (old_cfg & 0x1f) | (written & 0xe0);
+    else
+        kbd->cfg = written;
+
+    uint32_t speed = (kbd->cfg & 0x80) ? 9545456 : ((kbd->cfg & 0x40) ? 7159092 : 4772728);
     for (int i = 0; (i <= cpu) && cpu_f->cpus[i].cpu_type; i++) {
         if (cpu_is_eligible(cpu_f, i, machine) && (cpu_f->cpus[i].rspeed <= speed))
             new_cpu = i;
     }
 
     cpu_dynamic_switch(new_cpu);
+    if (log_cpu_clock && (((old_cfg ^ kbd->cfg) & 0xc0) || previous != cpu_s->rspeed))
+        always_log("CPU clock: FE2010A port=0x63 value=0x%02X configured_hz=%u requested_hz=%u previous_hz=%u effective_hz=%u\n",
+                   written, cpu_f->cpus[cpu].rspeed, speed, previous, cpu_s->rspeed);
 }
 
 /* Port B: keyboard clock/clear, switch select, cassette motor, speaker. */
@@ -482,12 +493,7 @@ kbd_write(uint16_t port, uint8_t val, void *priv)
         case 0x63:
             if (kbd->type == KBD_TYPE_FE2010) {
                 kbd_log("XTkbd: Configuration register in is %02X\n", val);
-                /* The lock bit only protects bits 0-4. */
-                if (kbd->cfg & 0x08)
-                    kbd->cfg = (kbd->cfg & 0x1f) | (val & 0xe0);
-                else
-                    kbd->cfg = val;
-                kbd_fe2010_set_speed(kbd);
+                kbd_fe2010_write_config(kbd, val);
             }
             break;
 

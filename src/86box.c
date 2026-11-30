@@ -137,6 +137,7 @@ int dump_on_exit        = 0; /* (O) dump regs on exit */
 int start_in_fullscreen = 0; /* (O) start in fullscreen */
 int start_fast_forward  = 0; /* (O) start in fast forward mode */
 int start_paused        = 0; /* (O) start paused */
+int log_cpu_clock       = 0; /* (O) trace CPU clock selection */
 #ifdef _WIN32
 int force_debug = 0; /* (O) force debug output */
 #endif
@@ -840,6 +841,7 @@ pc_show_usage(void)
             "-J or --instrument name\t- set 'name' to be the profiling instrument\n"
 #endif
             "-L or --logfile path\t\t- set 'path' to be the logfile\n"
+            "--log-cpu-clock\t\t\t- log the initial CPU clock and FE2010A clock requests\n"
             "-M or --missing\t\t- dump missing machines and video cards\n"
             "-N or --noconfirm\t\t- do not ask for confirmation on quit\n"
             "-P or --vmpath path\t\t- set 'path' to be root for vm\n"
@@ -1040,6 +1042,8 @@ usage:
                 goto usage;
 
             strcpy(log_path, argv[++c]);
+        } else if (!strcasecmp(argv[c], "--log-cpu-clock")) {
+            log_cpu_clock = 1;
         } else if (!strcasecmp(argv[c], "--vmpath") || !strcasecmp(argv[c], "-P")) {
             if ((c + 1) == argc)
                 goto usage;
@@ -1997,6 +2001,9 @@ pc_reset_hard_init(void)
 
     /* Initialize the actual machine and its basic modules. */
     machine_init();
+    if (log_cpu_clock && cpu_s)
+        always_log("CPU clock: hard initialization configured_hz=%u effective_hz=%u\n",
+                   cpu_f->cpus[cpu].rspeed, cpu_s->rspeed);
 
     /* Reset some basic devices. */
     shadowbios = 0;

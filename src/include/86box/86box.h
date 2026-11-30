@@ -163,6 +163,7 @@ extern uint64_t source_hwnd;
 extern char rom_path[1024];   /* (O) full path to ROMs */
 extern char asset_path[1024]; /* (O) full path to assets */
 extern char log_path[1024];   /* (O) full path of logfile */
+extern int  log_cpu_clock;    /* (O) trace CPU clock selection */
 extern char vm_name[1024];    /* (O) display name of the VM */
 #ifdef USE_INSTRUMENT
 extern uint8_t  instru_enabled;
