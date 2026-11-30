@@ -53,11 +53,24 @@ if(CMAKE_BUILD_TYPE STREQUAL "Optimized" OR
 endif()
 
 # Configuration-specific flags.
+set(_debug_flags -ggdb -Og)
+if(MINGW AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
+    option(MINGW_DEBUG_PDB "Generate Visual Studio debug symbols for MinGW Debug builds" OFF)
+    if(MINGW_DEBUG_PDB)
+        set(_debug_flags -gcodeview -O0)
+        # GCC 16 can crash emitting CodeView for Qt C++ sources.
+        if(CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 16
+           AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 17)
+            set(_qt_dwarf "$<AND:$<COMPILE_LANG_AND_ID:CXX,GNU>,$<BOOL:$<TARGET_PROPERTY:GCC_QT_DWARF_DEBUG>>>")
+            set(_debug_flags "$<IF:${_qt_dwarf},-ggdb,-gcodeview>" -O0)
+        endif()
+    endif()
+endif()
+
 add_compile_options(
     "$<$<CONFIG:Release>:-g0>"
     "$<$<CONFIG:Release>:-O3>"
-    "$<$<CONFIG:Debug>:-ggdb>"
-    "$<$<CONFIG:Debug>:-Og>"
+    "$<$<CONFIG:Debug>:${_debug_flags}>"
     "$<$<CONFIG:UltraDebug>:-O0>"
     "$<$<CONFIG:UltraDebug>:-ggdb>"
     "$<$<CONFIG:UltraDebug>:-g3>"

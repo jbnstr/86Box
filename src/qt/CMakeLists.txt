@@ -353,6 +353,8 @@ if(NOT Vulkan_INCLUDE_DIRS)
     message(FATAL_ERROR "Vulkan headers (vulkan/vulkan.h) not found")
 endif()
 
+set_property(TARGET plat ui PROPERTY GCC_QT_DWARF_DEBUG ON)
+
 add_library(osd_backend OBJECT ${OSD_DIR}/imgui/imgui_impl_opengl3.cpp ${OSD_DIR}/imgui/imgui_impl_vulkan.cpp)
 set_target_properties(osd_backend PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 target_include_directories(osd_backend PRIVATE ${OSD_DIR}/imgui ${Vulkan_INCLUDE_DIRS})

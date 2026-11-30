@@ -336,6 +336,10 @@ elseif(APPLE AND NOT QT)
     COMPONENT Runtime)
 endif()
 
+if(MINGW AND CMAKE_C_COMPILER_ID STREQUAL "GNU" AND MINGW_DEBUG_PDB)
+    target_link_options(86Box PRIVATE "$<$<CONFIG:Debug>:LINKER:--pdb=$<TARGET_FILE_DIR:86Box>/86Box.pdb>")
+endif()
+
 # Install the PDB file on Windows builds
 if(MSVC)
     # CMake fully supports PDB files on MSVC-compatible compilers
