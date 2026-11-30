@@ -44,6 +44,7 @@
 #include <86box/rom.h>
 #include <86box/machine.h>
 #include <86box/nvr.h>
+#include <86box/rtc_msm6242.h>
 #include <86box/chipset.h>
 #include <86box/port_6x.h>
 #include <86box/video.h>
@@ -2263,6 +2264,23 @@ machine_xt_v20xt_init(const machine_t *model)
         return ret;
 
     machine_xt_clone_init(model, 0);
+
+    return ret;
+}
+
+int
+machine_xt_pc10iii_init(const machine_t *model)
+{
+    int ret = bios_load_linear("roms/machines/pc10iii/cbm-pc10c-bios-v4.41-318085-08.bin",
+                               0x000f8000, 32768, 0);
+
+    if (bios_only || !ret)
+        return ret;
+
+    device_add(&kbc_xt_fe2010_device);
+    machine_xt_common_init(model, 0);
+    /* U401 uses a separate 16-port decode on the motherboard. */
+    device_add_params(&msm6242_commodore_device, (void *) (uintptr_t) 0x02c0);
 
     return ret;
 }

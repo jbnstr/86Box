@@ -80,6 +80,7 @@ add_library(dev OBJECT
     postcard.c
     phoenix_486_jumper.c
     radisys_config.c
+    rtc_msm6242.c
     serial_backend.c
     serial_host.c
     serial_i8251.c

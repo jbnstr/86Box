@@ -1922,6 +1922,7 @@ extern int             machine_xt_p3120_init(const machine_t *);
 
 /* V20 */
 extern int             machine_xt_v20xt_init(const machine_t *);
+extern int             machine_xt_pc10iii_init(const machine_t *);
 extern int             machine_xt_tuliptc8_init(const machine_t *);
 
 /* 8086 */

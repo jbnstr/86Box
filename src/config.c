@@ -649,6 +649,8 @@ load_machine(void)
         /* Migrate CPU family changes. */
         if ((machines[machine].init == machine_at_deskpro386_init) && !strcmp(p, "i386dx"))
             cpu_f = cpu_get_family("i386dx_deskpro386");
+        else if ((machines[machine].init == machine_xt_pc10iii_init) && !strcmp(p, "8088"))
+            cpu_f = cpu_get_family("8088_europc");
         else
             cpu_f = cpu_get_family(p);
 

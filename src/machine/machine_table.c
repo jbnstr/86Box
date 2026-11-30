@@ -2667,6 +2667,32 @@ const machine_t machines[] = {
         .aliases                  = { "" }
     },
     {
+        .name              = "[8088] Commodore PC 10-III",
+        .internal_name     = "pc10iii",
+        .type              = MACHINE_TYPE_8088,
+        .chipset           = MACHINE_CHIPSET_PROPRIETARY,
+        .init              = machine_xt_pc10iii_init,
+        .available_flag    = MACHINE_AVAILABLE,
+        .cpu               = {
+            .package     = CPU_PKG_8088_EUROPC /* Shared 28.636 MHz XT crystal timing. */
+        },
+        .bus_flags = MACHINE_PC,
+        .flags     = MACHINE_FDC,
+        .ram       = {
+            .min  = 640,
+            .max  = 640,
+            .step = 128
+        },
+        .default_jumpered_ecp_dma = -1,
+        .kbc_device               = &kbc_xt_fe2010_device,
+        .kbc_p1                   = 0xff,
+        .gpio                     = 0xffffffff,
+        .gpio_acpi                = 0xffffffff,
+        .kbd_device               = &keyboard_pc_xt_device,
+        .fdc_device               = &fdc_xt_device,
+        .aliases                  = { "Commodore PC10C", "" }
+    },
+    {
         .name              = "[V20] Tulip PC Compact 2",
         .internal_name     = "tuliptc8",
         .type              = MACHINE_TYPE_8088,
