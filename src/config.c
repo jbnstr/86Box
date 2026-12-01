@@ -1320,6 +1320,18 @@ load_network(void)
 }
 
 /* Load "Ports" section. */
+static int
+serial_port_enabled_default(int port)
+{
+    return port < 2 && machines[machine].init != machine_xt_pc10iii_init;
+}
+
+static int
+parallel_port_enabled_default(int port)
+{
+    return machines[machine].init == machine_xt_pc10iii_init ? port == PARALLEL_MAX - 1 : port == 0;
+}
+
 static void
 load_ports(void)
 {
@@ -1342,7 +1354,7 @@ load_ports(void)
 
     for (int c = 0; c < (SERIAL_MAX - 1); c++) {
         sprintf(temp, "serial%d_enabled", c + 1);
-        com_ports[c].enabled = !!ini_section_get_int(cat, temp, (c >= 2) ? 0 : 1);
+        com_ports[c].enabled = !!ini_section_get_int(cat, temp, serial_port_enabled_default(c));
 
         /* Get old serial passthrough enable. */
         sprintf(temp, "serial%d_passthrough_enabled", c + 1);
@@ -1400,9 +1412,18 @@ load_ports(void)
         com_ports[c].device = config_known(char_get_from_internal_name(p, DEVICE_COM), STRING_UNSUPPORTED_SERIAL, p);
     }
 
+    com_ports[SERIAL_MAX - 1].device = 0;
+    if (machines[machine].init == machine_xt_pc10iii_init) {
+        p = ini_section_get_string(cat, "onboard_serial_device", "none");
+        com_ports[SERIAL_MAX - 1].device = config_known(char_get_from_internal_name(p, DEVICE_COM),
+                                                       STRING_UNSUPPORTED_SERIAL, p);
+    }
+
     for (int c = 0; c < PARALLEL_MAX; c++) {
         sprintf(temp, "lpt%d_enabled", c + 1);
-        lpt_ports[c].enabled = !!ini_section_get_int(cat, temp, (c == 0) ? 1 : 0);
+        lpt_ports[c].enabled = !!ini_section_get_int(cat, temp, parallel_port_enabled_default(c));
+        if (machines[machine].init == machine_xt_pc10iii_init && c == PARALLEL_MAX - 1)
+            lpt_ports[c].enabled = 1;
 
         sprintf(temp, "lpt%d_device", c + 1);
         p = ini_section_get_string(cat, temp, "none");
@@ -4320,7 +4341,7 @@ save_ports(void)
 
     for (int c = 0; c < (SERIAL_MAX - 1); c++) {
         sprintf(temp, "serial%d_enabled", c + 1);
-        if (((c < 2) && com_ports[c].enabled) || ((c >= 2) && !com_ports[c].enabled))
+        if (com_ports[c].enabled == serial_port_enabled_default(c))
             ini_section_delete_var(cat, temp);
         else
             ini_section_set_int(cat, temp, com_ports[c].enabled);
@@ -4332,9 +4353,16 @@ save_ports(void)
             ini_section_set_string(cat, temp, char_get_device(com_ports[c].device)->internal_name);
     }
 
+    const int onboard_serial_device = com_ports[SERIAL_MAX - 1].device;
+    if (machines[machine].init != machine_xt_pc10iii_init || onboard_serial_device == 0)
+        ini_section_delete_var(cat, "onboard_serial_device");
+    else
+        ini_section_set_string(cat, "onboard_serial_device",
+                               char_get_device(onboard_serial_device)->internal_name);
+
     for (int c = 0; c < PARALLEL_MAX; c++) {
         sprintf(temp, "lpt%d_enabled", c + 1);
-        int d = (c == 0) ? 1 : 0;
+        int d = parallel_port_enabled_default(c);
         if (lpt_ports[c].enabled == d)
             ini_section_delete_var(cat, temp);
         else

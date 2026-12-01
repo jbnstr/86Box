@@ -2677,7 +2677,7 @@ const machine_t machines[] = {
             .package     = CPU_PKG_8088_EUROPC /* Shared 28.636 MHz XT crystal timing. */
         },
         .bus_flags = MACHINE_PC,
-        .flags     = MACHINE_FDC,
+        .flags     = MACHINE_FDC | MACHINE_MOUSE,
         .ram       = {
             .min  = 640,
             .max  = 640,

@@ -3,7 +3,7 @@
 
 #include <QWidget>
 
-#define SERIAL_MAX_UI 4
+#define SERIAL_MAX_UI 5
 
 namespace Ui {
 class SettingsPorts;

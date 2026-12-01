@@ -1190,20 +1190,27 @@ serial_reset(void *priv)
     }
 }
 
+#define SERIAL_ONBOARD_UNMAPPED 0x00008000
+
 static void *
 serial_init(const device_t *info)
 {
     serial_t *dev = (serial_t *) calloc(1, sizeof(serial_t));
     int orig_inst = next_inst;
+    const int onboard_unmapped = !!(info->local & SERIAL_ONBOARD_UNMAPPED);
 
-    if (info->local & 0xFFF00000)
+    if (onboard_unmapped || (info->local & 0xFFF00000))
         next_inst = SERIAL_MAX - 1;
+    if (onboard_unmapped)
+        com_ports[next_inst].enabled = 1;
 
     dev->inst = next_inst;
+    if (onboard_unmapped)
+        dev->irq = 0xff;
 
     if (com_ports[next_inst].enabled || (info->local & 0xFFF00000)) {
         serial_log("Adding serial port %i...\n", next_inst);
-        dev->type = info->local;
+        dev->type = info->local & ~SERIAL_ONBOARD_UNMAPPED;
 
         serial_endpoint_init(&dev->ep, dev, &serial_chip_ops);
         dev->ep.on_attach = serial_backend_changed;
@@ -1264,7 +1271,9 @@ serial_init(const device_t *info)
         serial_reset_port(dev);
     }
 
-    if (!(info->local & 0xfff00000))
+    if (onboard_unmapped)
+        next_inst = orig_inst;
+    else if (!(info->local & 0xfff00000))
         next_inst++;
 
     return dev;
@@ -1300,6 +1309,16 @@ const device_t ns8250_device = {
     .speed_changed = serial_speed_changed,
     .force_redraw  = NULL,
     .config        = NULL
+};
+
+const device_t ns8250_onboard_device = {
+    .name          = "Onboard National Semiconductor 8250 UART",
+    .internal_name = "ns8250_onboard",
+    .local         = SERIAL_8250 | SERIAL_ONBOARD_UNMAPPED,
+    .init          = serial_init,
+    .close         = serial_close,
+    .reset         = serial_reset,
+    .speed_changed = serial_speed_changed
 };
 
 const device_t ns16450_device = {

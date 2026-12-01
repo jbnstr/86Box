@@ -50,6 +50,20 @@ extern "C" {
 #include <QSignalBlocker>
 #include <QStandardItem>
 
+static constexpr int onboardSerialRow = SERIAL_MAX_UI - 1;
+
+static int
+serialPortSlot(int row)
+{
+    return row == onboardSerialRow ? SERIAL_MAX - 1 : row;
+}
+
+static bool
+hasPc10iiiPorts(int machineId)
+{
+    return machines[machineId].init == machine_xt_pc10iii_init;
+}
+
 static int
 configured_port(const device_t *device, int instance)
 {
@@ -107,6 +121,13 @@ SettingsPorts::SettingsPorts(QWidget *parent)
         com_device_cfg_changed[i] = 0;
     }
 
+    connect(ui->comboBoxCom5, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, [this] { updateComPortControls(onboardSerialRow); });
+    connect(ui->pushButtonConfigureCom5, &QPushButton::clicked, this, [this] {
+        const auto *device = char_get_device(ui->comboBoxCom5->currentData().toInt());
+        com_device_cfg_changed[onboardSerialRow] = DeviceConfig::ConfigureDevice(device, SERIAL_MAX);
+    });
+
     onCurrentMachineChanged(machine);
 }
 
@@ -162,12 +183,12 @@ SettingsPorts::updateComPortControls(int i)
     auto *checkBox = findChild<QCheckBox *>(QString("checkBoxSerial%1").arg(i + 1));
     auto *comboBox = findChild<QComboBox *>(QString("comboBoxCom%1").arg(i + 1));
     auto *buttonCfg = findChild<QPushButton *>(QString("pushButtonConfigureCom%1").arg(i + 1));
-    if (!checkBox || !comboBox)
+    if (!comboBox)
         return;
 
-    const bool enabled = checkBox->isChecked();
+    const bool enabled = checkBox ? checkBox->isChecked() : hasPc10iiiPorts(machineId);
     comboBox->setEnabled(enabled && comboBox->model()->rowCount() > 1
-                         && !port_used_by_network_or_mouse(false, i));
+                         && !port_used_by_network_or_mouse(false, serialPortSlot(i)));
     if (buttonCfg) {
         const int device = comboBox->currentData().toInt();
         buttonCfg->setEnabled(enabled && device_has_config(char_get_device(device)));
@@ -205,16 +226,19 @@ SettingsPorts::changed()
     }
 
     for (int i = 0; i < SERIAL_MAX_UI; i++) {
+        if (i == onboardSerialRow && !hasPc10iiiPorts(machineId))
+            continue;
+        const auto &port = com_ports[serialPortSlot(i)];
         auto *checkBox = findChild<QCheckBox *>(QString("checkBoxSerial%1").arg(i + 1));
         if (checkBox != NULL)
-            has_changed |= (com_ports[i].enabled != (checkBox->isChecked() ? 1 : 0));
+            has_changed |= (port.enabled != (checkBox->isChecked() ? 1 : 0));
 
         int device_changed = com_device_cfg_changed[i];
     	auto *comboBox = findChild<QComboBox *>(QString("comboBoxCom%1").arg(i + 1));
         if (comboBox != NULL) {
             int device = comboBox->currentData().toInt();
-            device_changed |= (com_ports[i].device != device);
-            if ((com_ports[i].hotunplug >= CHAR_PORT_NOHOTUNPLUG) || !(char_get_device(device)->flags & DEVICE_HOTPLUG_IN))
+            device_changed |= (port.device != device);
+            if ((port.hotunplug >= CHAR_PORT_NOHOTUNPLUG) || !(char_get_device(device)->flags & DEVICE_HOTPLUG_IN))
                 has_changed |= device_changed;
             else
                 soft_changed |= device_changed;
@@ -245,12 +269,17 @@ SettingsPorts::save(int soft)
     }
 
     for (int i = 0; i < SERIAL_MAX_UI; i++) {
+        if (i == onboardSerialRow && !hasPc10iiiPorts(machineId)) {
+            com_ports[SERIAL_MAX - 1].device = 0;
+            continue;
+        }
+        auto &port = com_ports[serialPortSlot(i)];
         auto *cbox     = findChild<QComboBox *>(QString("comboBoxCom%1").arg(i + 1));
         auto *checkBox = findChild<QCheckBox *>(QString("checkBoxSerial%1").arg(i + 1));
         if (cbox != NULL)
-            com_ports[i].device = cbox->currentData().toInt();
+            port.device = cbox->currentData().toInt();
         if (checkBox != NULL)
-            com_ports[i].enabled = checkBox->isChecked() ? 1 : 0;
+            port.enabled = checkBox->isChecked() ? 1 : 0;
     }
 
     if (soft)
@@ -289,6 +318,15 @@ void
 SettingsPorts::onCurrentMachineChanged(int machineId)
 {
     this->machineId = machineId;
+
+    const bool pc10iii = hasPc10iiiPorts(machineId);
+    ui->checkBoxSerial1->setText(pc10iii ? tr("ISA serial at 03F8h") : tr("COM1:"));
+    ui->checkBoxSerial2->setText(pc10iii ? tr("ISA serial at 02F8h") : tr("COM2:"));
+    ui->labelOnboardSerial->setVisible(pc10iii);
+    ui->comboBoxCom5->setVisible(pc10iii);
+    ui->pushButtonConfigureCom5->setVisible(pc10iii);
+    ui->checkBoxParallel4->setText(pc10iii ? tr("Onboard parallel") : tr("LPT4:"));
+    ui->checkBoxParallel4->setEnabled(!pc10iii);
 
     int c = 0;
 
@@ -373,7 +411,7 @@ SettingsPorts::onCurrentMachineChanged(int machineId)
 
         auto *checkBox  = findChild<QCheckBox *>(QString("checkBoxParallel%1").arg(i + 1));
         if (checkBox != NULL)
-            checkBox->setChecked(lpt_ports[i].enabled > 0);
+            checkBox->setChecked(lpt_ports[i].enabled > 0 || (pc10iii && i == PARALLEL_MAX - 1));
         if (cbox[i] != NULL)
             updateLptPortControls(i);
 
@@ -398,7 +436,7 @@ SettingsPorts::onCurrentMachineChanged(int machineId)
                 int row = comRows[i].add(device.name, device.id);
                 scCom[i]->addDevice(nullptr, device.name);
 
-                if (device.id == com_ports[i].device)
+                if (device.id == com_ports[serialPortSlot(i)].device)
                     selectedRows[i] = row - removeRows_[i];
             }
         }

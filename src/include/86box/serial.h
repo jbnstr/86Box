@@ -362,6 +362,7 @@ extern void      scn26x1_set_irq(void *priv, int irq_mask);
 
 extern const device_t i8251_device;
 extern const device_t ns8250_device;
+extern const device_t ns8250_onboard_device;
 extern const device_t ns16450_device;
 extern const device_t ns16550_device;
 extern const device_t ns16650_device;

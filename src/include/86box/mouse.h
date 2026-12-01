@@ -73,6 +73,8 @@ extern void           *mouse_ps2_init(const device_t *);
 
 extern const device_t mouse_logibus_device;
 extern const device_t mouse_logibus_onboard_device;
+extern const device_t mouse_pc10iii_device;
+extern void mouse_pc10iii_set_decode(void *priv, int enabled);
 extern const device_t mouse_msinport_device;
 #    ifdef USE_GENIBUS
 extern const device_t mouse_genibus_device;

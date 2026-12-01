@@ -36,6 +36,7 @@ extern const device_t p82c604_device;
 
 /* Commodore */
 extern const device_t cbm_io_device;
+extern const device_t pc10iii_io_device;
 
 /* Dataworld 90C50 (COMBAT) */
 #define DW90C50_IDE          0x00001

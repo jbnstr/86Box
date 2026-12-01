@@ -605,6 +605,26 @@ mouse_bus_set_irq(void *priv, int irq)
     dev->irq = irq;
 }
 
+#define MOUSE_BUS_PC10III 0x100
+
+void
+mouse_pc10iii_set_decode(void *priv, int enabled)
+{
+    mouse_t *dev = priv;
+    dev->irq = enabled ? 2 : -1;
+    if (enabled)
+        io_sethandler(dev->base, 4, lt_read, NULL, NULL, lt_write, NULL, NULL, dev);
+    else
+        io_removehandler(dev->base, 4, lt_read, NULL, NULL, lt_write, NULL, NULL, dev);
+}
+
+static void
+mouse_pc10iii_close(void *priv)
+{
+    mouse_pc10iii_set_decode(priv, 0);
+    bm_close(priv);
+}
+
 /* Initialize the device for use by the user. */
 static void *
 bm_init(const device_t *info)
@@ -628,7 +648,9 @@ bm_init(const device_t *info)
         dev->irq  = device_get_config_int("irq");
         dev->bn   = device_get_config_int("buttons");
     }
-    mouse_set_buttons(dev->bn);
+    const int pc10iii = !!(info->local & MOUSE_BUS_PC10III);
+    if (!pc10iii || mouse_type == MOUSE_TYPE_INTERNAL)
+        mouse_set_buttons(dev->bn);
 
     dev->mouse_buttons      = 0;
     dev->mouse_buttons_last = 0;
@@ -659,8 +681,9 @@ bm_init(const device_t *info)
         if (hz > 0)
             dev->period = (1000000.0 / (double) hz);
 
-        io_sethandler(dev->base, 4,
-                      lt_read, NULL, NULL, lt_write, NULL, NULL, dev);
+        if (!pc10iii)
+            io_sethandler(dev->base, 4,
+                          lt_read, NULL, NULL, lt_write, NULL, NULL, dev);
 
         if (hz > 0) {
             timer_set_delay_u64(&dev->timer, (uint64_t) (dev->period * (double) TIMER_USEC));
@@ -676,9 +699,10 @@ bm_init(const device_t *info)
     else
         bm_log("Standard MS/Logitech BusMouse initialized\n");
 
-    mouse_set_sample_rate(0.0);
-
-    mouse_set_poll(bm_poll, dev);
+    if (!pc10iii || mouse_type == MOUSE_TYPE_INTERNAL) {
+        mouse_set_sample_rate(0.0);
+        mouse_set_poll(bm_poll, dev);
+    }
 
     return dev;
 }
@@ -836,6 +860,15 @@ const device_t mouse_logibus_onboard_device = {
     .speed_changed = NULL,
     .force_redraw  = NULL,
     .config        = NULL
+};
+
+const device_t mouse_pc10iii_device = {
+    .name          = "Commodore PC 10-III Bus Mouse",
+    .internal_name = "pc10iii_mouse",
+    .flags         = DEVICE_ISA,
+    .local         = MOUSE_TYPE_LOGIBUS | MOUSE_TYPE_ONBOARD | MOUSE_BUS_PC10III,
+    .init          = bm_init,
+    .close         = mouse_pc10iii_close
 };
 
 const device_t mouse_msinport_device = {

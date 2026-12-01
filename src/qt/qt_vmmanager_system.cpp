@@ -1133,13 +1133,12 @@ VMManagerSystem::setupVars()
 
     // # Ports
     // Serial
-    // By default serial 1 and 2 are enabled unless otherwise specified
+    const bool pc10iii = ci >= 0 && machines[ci].init == machine_xt_pc10iii_init;
     static auto serial_match   = QRegularExpression("serial\\d_enabled", QRegularExpression::CaseInsensitiveOption);
-    QList<bool> serial_enabled = { true, true, false, false, false, false, false, false };
+    QList<bool> serial_enabled = { !pc10iii, !pc10iii, false, false, false, false, false, false };
     // Parallel
-    // By default lpt 1 is enabled unless otherwise specified
     static auto lpt_match   = QRegularExpression("lpt\\d_enabled", QRegularExpression::CaseInsensitiveOption);
-    QList<bool> lpt_enabled = { true, false, false, false };
+    QList<bool> lpt_enabled = { !pc10iii, false, false, pc10iii };
     for (const auto &key : ports_config.keys()) {
         if (key.contains(serial_match)) {
             if (auto serial_dev = key.split("_").at(0); !serial_dev.isEmpty()) {
@@ -1165,6 +1164,19 @@ VMManagerSystem::setupVars()
     QStringList lptFinal;
     int         portIndex = 0;
     bool        hasSerialDevices = false;
+    if (pc10iii) {
+        const auto internalName = ports_config.value("onboard_serial_device").toUtf8();
+        const auto id = char_get_from_internal_name(internalName.constData(), DEVICE_COM);
+        const auto *device = id ? char_get_device(id) : nullptr;
+        auto label = tr("Onboard serial");
+        if (device) {
+            label += " (" + DeviceConfig::DeviceName(device, device->internal_name, -1) + ")";
+            hasSerialDevices = true;
+        }
+        serialFinal.append(label);
+        serial_enabled[SERIAL_MAX - 1] = false;
+        lpt_enabled[PARALLEL_MAX - 1] = true;
+    }
     while (true) {
         if (serial_enabled[portIndex]) {
             auto    serial_device_key  = QString("serial%1_device").arg(portIndex + 1);
@@ -1178,7 +1190,10 @@ VMManagerSystem::setupVars()
                     hasSerialDevices   = true;
                 }
             }
-            serialFinal.append(QString("COM%1%2").arg(portIndex + 1).arg(serial_device_name));
+            const auto label = pc10iii && portIndex < 2
+                ? (portIndex == 0 ? tr("ISA serial at 03F8h") : tr("ISA serial at 02F8h"))
+                : QString("COM%1").arg(portIndex + 1);
+            serialFinal.append(label + serial_device_name);
         }
         ++portIndex;
         if (portIndex == SERIAL_MAX)
@@ -1199,7 +1214,9 @@ VMManagerSystem::setupVars()
                     hasLptDevices   = true;
                 }
             }
-            lptFinal.append(QString("LPT%1%2").arg(portIndex + 1).arg(lpt_device_name));
+            const auto label = pc10iii && portIndex == PARALLEL_MAX - 1
+                ? tr("Onboard parallel") : QString("LPT%1").arg(portIndex + 1);
+            lptFinal.append(label + lpt_device_name);
         }
         ++portIndex;
         if (portIndex == PARALLEL_MAX)

@@ -455,8 +455,17 @@ msm6242_device_init(const device_t *info)
     timer_add(&clock->periodic_timer, msm6242_periodic, clock, 0);
     timer_add(&clock->pulse_timer, msm6242_pulse_end, clock, 0);
     nvr_init(&clock->nvr);
-    io_sethandler(clock->base, 16, msm6242_read, NULL, NULL, msm6242_write, NULL, NULL, clock);
     return clock;
+}
+
+void
+msm6242_set_decode(void *priv, int enabled)
+{
+    msm6242_t *clock = priv;
+    if (enabled)
+        io_sethandler(clock->base, 16, msm6242_read, NULL, NULL, msm6242_write, NULL, NULL, clock);
+    else
+        io_removehandler(clock->base, 16, msm6242_read, NULL, NULL, msm6242_write, NULL, NULL, clock);
 }
 
 static void
@@ -464,7 +473,7 @@ msm6242_device_close(void *priv)
 {
     msm6242_t *clock = priv;
 
-    io_removehandler(clock->base, 16, msm6242_read, NULL, NULL, msm6242_write, NULL, NULL, clock);
+    msm6242_set_decode(clock, 0);
     /* The normal machine teardown saves NVR before device_close_all(). */
     timer_disable(&clock->nvr.onesec_time);
     timer_disable(&clock->periodic_timer);
