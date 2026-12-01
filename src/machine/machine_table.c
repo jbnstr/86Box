@@ -2684,6 +2684,7 @@ const machine_t machines[] = {
             .step = 128
         },
         .default_jumpered_ecp_dma = -1,
+        .device                   = &pc10iii_device,
         .kbc_device               = &kbc_xt_fe2010_device,
         .kbc_p1                   = 0xff,
         .gpio                     = 0xffffffff,

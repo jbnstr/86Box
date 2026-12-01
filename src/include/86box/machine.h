@@ -1834,6 +1834,7 @@ extern int             machine_v86p_init(const machine_t *);
 /* 8088 */
 #ifdef EMU_DEVICE_H
 extern const device_t  ibmpc_device;
+extern const device_t  pc10iii_device;
 extern const device_t  at_54tdp_device;
 extern const device_t  d823_device;
 #endif

@@ -2267,11 +2267,64 @@ machine_xt_v20xt_init(const machine_t *model)
     return ret;
 }
 
+static const device_config_t pc10iii_config[] = {
+    // clang-format off
+    {
+        .name           = "bios",
+        .description    = "BIOS Version",
+        .type           = CONFIG_BIOS,
+        .default_string = "pc10iii_438",
+        .bios           = {
+            {
+                .name          = "Commodore PC BIOS v4.38 (318085-05)",
+                .internal_name = "pc10iii_438",
+                .bios_type     = BIOS_NORMAL,
+                .files_no      = 1,
+                .size          = 32768,
+                .files         = { "roms/machines/pc10iii/cbm-pc10c-bios-v4.38-318085-05.bin" }
+            },
+            {
+                .name          = "Commodore PC BIOS v4.41 (318085-08)",
+                .internal_name = "pc10iii_441",
+                .bios_type     = BIOS_NORMAL,
+                .files_no      = 1,
+                .size          = 32768,
+                .files         = { "roms/machines/pc10iii/cbm-pc10c-bios-v4.41-318085-08.bin" }
+            },
+            { .files_no = 0 }
+        }
+    },
+    { .name = "", .description = "", .type = CONFIG_END }
+    // clang-format on
+};
+
+const device_t pc10iii_device = {
+    .name          = "Commodore PC 10-III",
+    .internal_name = "pc10iii",
+    .config        = pc10iii_config
+};
+
 int
 machine_xt_pc10iii_init(const machine_t *model)
 {
-    int ret = bios_load_linear("roms/machines/pc10iii/cbm-pc10c-bios-v4.38-318085-05.bin",
-                               0x000f8000, 32768, 0);
+    if (!device_available(model->device))
+        return 0;
+
+    device_context(model->device);
+    const char *fn = device_get_bios_file(model->device, device_get_config_bios("bios"), 0);
+    device_context_restore();
+
+    /* Match the Configure dialog when the selected ROM is absent. */
+    if (!rom_present(fn)) {
+        for (const device_config_bios_t *bios = pc10iii_config[0].bios; bios->files_no; bios++) {
+            if (rom_present(bios->files[0])) {
+                fn = bios->files[0];
+                break;
+            }
+        }
+    }
+
+    int ret = bios_load_linear(fn, 0x000f8000, 32768, 0);
 
     if (bios_only || !ret)
         return ret;
