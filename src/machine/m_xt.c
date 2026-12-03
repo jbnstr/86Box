@@ -2276,12 +2276,84 @@ static const device_config_t pc10iii_config[] = {
         .default_string = "pc10iii_438",
         .bios           = {
             {
+                .name          = "Commodore PC BIOS v4.35 (318085-01-092A)",
+                .internal_name = "pc10iii_435_092a",
+                .bios_type     = BIOS_NORMAL,
+                .files_no      = 1,
+                .size          = 32768,
+                .files         = { "roms/machines/pc10iii/cbm-pc10c-bios-v4.35-318085-01-092A.bin" }
+            },
+            {
+                .name          = "Commodore PC BIOS v4.35 (318085-01c)",
+                .internal_name = "pc10iii_435_01c",
+                .bios_type     = BIOS_NORMAL,
+                .files_no      = 1,
+                .size          = 32768,
+                .files         = { "roms/machines/pc10iii/cbm-pc10c-bios-v4.35-318085-01c.bin" }
+            },
+            {
+                .name          = "Commodore PC BIOS v4.36 (318085-02)",
+                .internal_name = "pc10iii_436",
+                .bios_type     = BIOS_NORMAL,
+                .files_no      = 1,
+                .size          = 32768,
+                .files         = { "roms/machines/pc10iii/cbm-pc10c-bios-v4.36-318085-02.bin" }
+            },
+            {
+                .name          = "Commodore PC BIOS v4.36 (318085-02) - WD IDE",
+                .internal_name = "pc10iii_436_wdide",
+                .bios_type     = BIOS_NORMAL,
+                .files_no      = 1,
+                .size          = 32768,
+                .files         = { "roms/machines/pc10iii/cbm-pc10c-bios-v4.36-wdide-318085-02.bin" }
+            },
+            {
+                .name          = "Commodore PC BIOS v4.36b (318085-03)",
+                .internal_name = "pc10iii_436b",
+                .bios_type     = BIOS_NORMAL,
+                .files_no      = 1,
+                .size          = 32768,
+                .files         = { "roms/machines/pc10iii/cbm-pc10c-bios-v4.36b-318085-03.bin" }
+            },
+            {
+                .name          = "Commodore PC BIOS v4.36c (318085-04)",
+                .internal_name = "pc10iii_436c",
+                .bios_type     = BIOS_NORMAL,
+                .files_no      = 1,
+                .size          = 32768,
+                .files         = { "roms/machines/pc10iii/cbm-pc10c-bios-v4.36c-318085-04.bin" }
+            },
+            {
+                .name          = "Commodore PC BIOS v4.37test (318085-03)",
+                .internal_name = "pc10iii_437test",
+                .bios_type     = BIOS_NORMAL,
+                .files_no      = 1,
+                .size          = 32768,
+                .files         = { "roms/machines/pc10iii/cbm-pc10c-bios-v4.37test-318085-03.bin" }
+            },
+            {
                 .name          = "Commodore PC BIOS v4.38 (318085-05)",
                 .internal_name = "pc10iii_438",
                 .bios_type     = BIOS_NORMAL,
                 .files_no      = 1,
                 .size          = 32768,
-                .files         = { "roms/machines/pc10iii/cbm-pc10c-bios-v4.38-318085-05.bin" }
+                .files         = { "roms/machines/pc10iii/cbm-pc10sd-bios-v4.38-318085-05-C72A.bin" }
+            },
+            {
+                .name          = "Commodore PC BIOS v4.39 (318085-06)",
+                .internal_name = "pc10iii_439",
+                .bios_type     = BIOS_NORMAL,
+                .files_no      = 1,
+                .size          = 32768,
+                .files         = { "roms/machines/pc10iii/cbm-pc10c-bios-v4.39-318085-06.bin" }
+            },
+            {
+                .name          = "Commodore PC BIOS v4.40 (318085-07)",
+                .internal_name = "pc10iii_440",
+                .bios_type     = BIOS_NORMAL,
+                .files_no      = 1,
+                .size          = 32768,
+                .files         = { "roms/machines/pc10iii/cbm-pc10c-bios-v4.40-318085-07.bin" }
             },
             {
                 .name          = "Commodore PC BIOS v4.41 (318085-08)",
