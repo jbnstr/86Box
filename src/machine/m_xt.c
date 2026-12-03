@@ -2337,6 +2337,18 @@ static const device_config_t pc10iii_config[] = {
                 .bios_type     = BIOS_NORMAL,
                 .files_no      = 1,
                 .size          = 32768,
+                //
+                // SD is the only known version of this BIOS, but it should work on all PC10-III models.
+                //
+                // SD means Single Drive, as this BIOS was used on the PC10-III-SD model which only had 
+                // a single floppy drive instead of two drives on the regular PC10-III model.
+                // 
+                // The Commodore PC 10-III (standard) came with two 5.25-inch (360 KB) floppy drives and 
+                // no hard drive. The Commodore PC 10-III SD was a more affordable entry-level model that 
+                // came from the factory with only one floppy drive (Single Drive). The second drive bay 
+                // was covered by a plastic blanking plate, allowing the user to add a second floppy drive 
+                // or a hard disk drive at a later stage.
+                // 
                 .files         = { "roms/machines/pc10iii/cbm-pc10sd-bios-v4.38-318085-05-C72A.bin" }
             },
             {
