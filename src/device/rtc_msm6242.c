@@ -22,14 +22,17 @@ typedef struct msm6242_t {
     uint16_t base;
     pc_timer_t periodic_timer;
     pc_timer_t pulse_timer;
+    pc_timer_t save_timer;
     uint64_t stopped_us;
     uint8_t hour24;
     uint8_t hold_dirty;
     uint8_t pending_second;
+    uint8_t save_pending;
 } msm6242_t;
 
 /* SETCLOCK counts years from 1980, which is 80 in struct tm. */
 #define MSM6242_YEAR_BASE 80
+#define MSM6242_SAVE_DELAY_US 100000ULL
 
 static const uint8_t msm6242_masks[13] = {
     0xf, 7, 0xf, 7, 0xf, 7, 0xf, 3, 0xf, 1, 0xf, 0xf, 7
@@ -104,7 +107,28 @@ msm6242_set_calendar(msm6242_t *clock, const struct tm *tm)
     r[10] = year % 10;
     r[11] = year / 10;
     r[12] = tm->tm_wday;
-    nvr_dosave = 1;
+}
+
+static void
+msm6242_save(void *priv)
+{
+    msm6242_t *clock = priv;
+    struct tm tm;
+
+    if (!msm6242_calendar(clock, &tm))
+        return;
+    nvr_save();
+    clock->save_pending = 0;
+}
+
+static void
+msm6242_queue_save(msm6242_t *clock)
+{
+    clock->save_pending = 1;
+    /* A HOLD can span several writes. Also allow consecutive unheld digit
+     * writes to settle before saving the calendar. */
+    if (!(clock->nvr.regs[13] & 1))
+        timer_set_delay_u64(&clock->save_timer, TIMER_USEC * MSM6242_SAVE_DELAY_US);
 }
 
 static void
@@ -120,7 +144,6 @@ msm6242_pulse_end(void *priv)
 {
     msm6242_t *clock = (msm6242_t *) priv;
     clock->nvr.regs[13] &= ~4;
-    nvr_dosave = 1;
 }
 
 /* MASK inhibits the option's local IRQ flag; ITRPT holds the flag until a
@@ -133,7 +156,6 @@ msm6242_event(msm6242_t *clock, unsigned int rate)
     if ((r[14] & 1) || ((r[14] >> 2) != rate))
         return;
     r[13] |= 4;
-    nvr_dosave = 1;
     if (!(r[14] & 2))
         timer_set_delay_u64(&clock->pulse_timer, (TIMER_USEC * 15625ULL) / 2);
 }
@@ -211,7 +233,8 @@ msm6242_release(msm6242_t *clock)
     clock->pending_second = 0;
     clock->hold_dirty = 0;
     msm6242_sync(clock);
-    nvr_dosave = 1;
+    if (clock->save_pending)
+        msm6242_queue_save(clock);
 }
 
 static void
@@ -240,6 +263,7 @@ msm6242_adjust(msm6242_t *clock)
     if (clock->nvr.regs[13] & 1)
         clock->hold_dirty = 1;
     msm6242_sync(clock);
+    msm6242_queue_save(clock);
 }
 
 static uint8_t
@@ -265,11 +289,13 @@ msm6242_write(uint16_t port, uint8_t value, void *priv)
     msm6242_t *clock = (msm6242_t *) priv;
     uint8_t *r = clock->nvr.regs;
     unsigned int index = port - clock->base;
+    int changed = 0;
     value &= 15;
     if (index < 13) {
         value &= msm6242_masks[index];
         if (index == 5 && clock->hour24)
             value &= ~4;
+        changed = r[index] != value;
         r[index] = value;
         if (r[13] & 1)
             clock->hold_dirty = 1;
@@ -282,6 +308,7 @@ msm6242_write(uint16_t port, uint8_t value, void *priv)
         if (!(value & 4))
             timer_disable(&clock->pulse_timer);
         if (!(old & 1) && (value & 1)) {
+            timer_disable(&clock->save_timer);
             clock->hold_dirty = 0;
             clock->pending_second = 0;
         }
@@ -290,6 +317,7 @@ msm6242_write(uint16_t port, uint8_t value, void *priv)
         if ((old & 1) && !(value & 1))
             msm6242_release(clock);
     } else if (index == 14) {
+        changed = r[14] != value;
         r[14] = value;
         if (value & 1) {
             r[13] &= ~4;
@@ -299,6 +327,7 @@ msm6242_write(uint16_t port, uint8_t value, void *priv)
         msm6242_periodic_update(clock);
     } else {
         uint8_t old = r[15];
+        uint8_t old_hour24 = clock->hour24;
         struct tm tm;
         int valid = msm6242_calendar(clock, &tm);
         if ((old & 1) && !(value & 1)) {
@@ -324,8 +353,10 @@ msm6242_write(uint16_t port, uint8_t value, void *priv)
         }
         msm6242_periodic_update(clock);
         msm6242_sync(clock);
+        changed = ((old ^ value) & 0x0a) || old_hour24 != clock->hour24;
     }
-    nvr_dosave = 1;
+    if (changed)
+        msm6242_queue_save(clock);
 }
 
 static void
@@ -438,7 +469,8 @@ msm6242_nvr_start(nvr_t *nvr)
     if (!(nvr->regs[15] & 2))
         timer_set_delay_u64(&nvr->onesec_time, TIMER_USEC * 10000ULL);
     msm6242_periodic_update(clock);
-    nvr_dosave = 1;
+    if (nvr->is_new)
+        msm6242_queue_save(clock);
 }
 
 static void *
@@ -454,6 +486,7 @@ msm6242_device_init(const device_t *info)
     clock->nvr.tick = msm6242_tick;
     timer_add(&clock->periodic_timer, msm6242_periodic, clock, 0);
     timer_add(&clock->pulse_timer, msm6242_pulse_end, clock, 0);
+    timer_add(&clock->save_timer, msm6242_save, clock, 0);
     nvr_init(&clock->nvr);
     return clock;
 }
@@ -478,6 +511,7 @@ msm6242_device_close(void *priv)
     timer_disable(&clock->nvr.onesec_time);
     timer_disable(&clock->periodic_timer);
     timer_disable(&clock->pulse_timer);
+    timer_disable(&clock->save_timer);
     nvr_close();
     free(clock->nvr.fn);
     free(clock);
