@@ -220,6 +220,7 @@ extern const device_t kbc_xt_olivetti_device;
 extern const device_t kbc_xt_zenith_device;
 extern const device_t kbc_xt_hyundai_device;
 extern const device_t kbc_xt_fe2010_device;
+extern void kbc_xt_set_video_switches(void *priv, uint8_t switches);
 extern const device_t kbc_xt_jukost_device;
 extern const device_t kbc_xtclone_device;
 

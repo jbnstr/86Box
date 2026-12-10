@@ -16,27 +16,30 @@
 #include <86box/rtc_msm6242.h>
 #include <86box/serial.h>
 #include <86box/sio.h>
+#include <86box/vid_pvc4.h>
 
 #define PC10III_CONFIG_PORT 0x0230
 #define PC10III_LPT_MASK    0x03
 #define PC10III_COM_MASK    0x0c
 #define PC10III_MOUSE       0x10
 #define PC10III_RTC         0x40
+#define PC10III_NOVID       0x80
 
 typedef struct pc10iii_io_t {
     serial_t *uart;
     lpt_t    *lpt;
     void     *rtc;
     void     *mouse;
+    void     *video;
     uint8_t   config;
+    uint8_t   mono_sense;
 } pc10iii_io_t;
 
 static uint8_t
 pc10iii_io_read(UNUSED(uint16_t port), void *priv)
 {
     const pc10iii_io_t *dev = priv;
-    /* Preserve the previous open-bus value of the video sense bit. */
-    return dev->config | 0x80;
+    return (dev->config & ~PC10III_NOVID) | dev->mono_sense;
 }
 
 static void
@@ -45,7 +48,10 @@ pc10iii_io_write(UNUSED(uint16_t port), uint8_t val, void *priv)
     pc10iii_io_t *dev = priv;
     /* Bit 7 is video control on write and the mono switch on read. */
     const uint8_t changed = dev->config ^ val;
-    dev->config = val & 0x7f;
+    dev->config = val;
+
+    if ((changed & PC10III_NOVID) && dev->video)
+        pvc4_set_decode(dev->video, !(val & PC10III_NOVID));
 
     if (changed & PC10III_COM_MASK) {
         switch (val & PC10III_COM_MASK) {
@@ -70,6 +76,14 @@ pc10iii_io_write(UNUSED(uint16_t port), uint8_t val, void *priv)
         msm6242_set_decode(dev->rtc, !!(val & PC10III_RTC));
     if (changed & PC10III_MOUSE)
         mouse_pc10iii_set_decode(dev->mouse, !!(val & PC10III_MOUSE));
+}
+
+void
+pc10iii_io_set_video(void *priv, void *video, int mono)
+{
+    pc10iii_io_t *dev = priv;
+    dev->video = video;
+    dev->mono_sense = mono ? 0x80 : 0;
 }
 
 static void

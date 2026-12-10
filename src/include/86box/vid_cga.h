@@ -79,6 +79,7 @@ typedef struct cga_t {
 
     uint8_t lp_strobe;
 
+    const uint8_t (*font)[8];
     int      fontbase;
     int      linepos;
     int      displine;

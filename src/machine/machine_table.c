@@ -41,6 +41,7 @@
 #include <86box/snd_ac97.h>
 #include <86box/video.h>
 #include <86box/vid_cga.h>
+#include <86box/vid_pvc4.h>
 #include <86box/vid_mcga.h>
 #include <86box/vid_ps55da2.h>
 #include <86box/plat_unused.h>
@@ -2677,7 +2678,7 @@ const machine_t machines[] = {
             .package     = CPU_PKG_8088_EUROPC /* Shared 28.636 MHz XT crystal timing. */
         },
         .bus_flags = MACHINE_PC,
-        .flags     = MACHINE_FDC | MACHINE_MOUSE,
+        .flags     = MACHINE_FDC | MACHINE_MOUSE | MACHINE_VIDEO,
         .ram       = {
             .min  = 640,
             .max  = 640,
@@ -2685,6 +2686,7 @@ const machine_t machines[] = {
         },
         .default_jumpered_ecp_dma = -1,
         .device                   = &pc10iii_device,
+        .vid_device               = &pc10iii_pvc4_device,
         .kbc_device               = &kbc_xt_fe2010_device,
         .kbc_p1                   = 0xff,
         .gpio                     = 0xffffffff,

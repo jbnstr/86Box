@@ -148,6 +148,13 @@ get_videomode_switch_settings(void)
         return 0x00;
 }
 
+void
+kbc_xt_set_video_switches(void *priv, uint8_t switches)
+{
+    xtkbd_t *kbd = priv;
+    kbd->pd = (kbd->pd & ~0x30) | (switches & 0x30);
+}
+
 static void
 kbd_poll(void *priv)
 {

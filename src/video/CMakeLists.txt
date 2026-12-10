@@ -64,6 +64,7 @@ add_library(vid OBJECT
     vid_cga_compaq.c 
     vid_cga_compaq_plasma.c
     vid_cga_colorplus.c
+    vid_pvc4.c
     vid_cga_ncr.c
     vid_cga_olivetti.c
     vid_cga_quadcolor.c

@@ -19,6 +19,7 @@
 #define EMU_IO_H
 
 extern void io_init(void);
+extern uint32_t io_access_sequence;
 
 extern void io_sethandler_common(uint16_t base, uint16_t size,
                                  uint8_t (*inb)(uint16_t port, void *priv),

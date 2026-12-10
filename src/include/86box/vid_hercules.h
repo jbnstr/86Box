@@ -24,6 +24,7 @@
 typedef struct {
     mem_mapping_t mapping;
 
+    const uint8_t (*font)[16];
     uint8_t crtc[32];
     uint8_t charbuffer[4096];
     int     crtcreg;
@@ -32,6 +33,9 @@ typedef struct {
     uint8_t ctrl2;
     uint8_t status;
 
+    uint32_t   dot_clock_hz;
+    uint8_t    text_dots;
+    uint64_t   dot_clock_ticks;
     uint64_t   dispontime;
     uint64_t   dispofftime;
     pc_timer_t timer;
@@ -73,6 +77,8 @@ typedef struct {
         monitor_index_global = dev->prev_monitor_index; \
     }
 
-static void *hercules_init(const device_t *info);
+extern void hercules_init_palette(hercules_t *dev);
+extern void hercules_recalctimings(hercules_t *dev);
+extern void hercules_poll(void *priv);
 
 #endif /*VIDEO_HERCULES_H*/

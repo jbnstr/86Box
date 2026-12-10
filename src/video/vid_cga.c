@@ -352,6 +352,7 @@ cga_sample_luma(bitmap_t* target_buffer, uint32_t x, uint32_t y)
 static void
 cga_render(cga_t *cga, int line)
 {
+    const uint8_t (*font)[8] = cga->font ? cga->font : fontdat;
     uint16_t cursoraddr  = (cga->crtc[CGA_CRTC_CURSOR_ADDR_LOW] | (cga->crtc[CGA_CRTC_CURSOR_ADDR_HIGH] << 8)) & DEVICE_VRAM_MASK;
     int      drawcursor;
     int      x;
@@ -391,7 +392,7 @@ cga_render(cga_t *cga, int line)
 
             for (column = 0; column < 8; column++) {
                 buffer32->line[line][(x * 8) + column + 8]
-                    = cols[(fontdat[chr + cga->fontbase][cga->scanline & 7] & (1 << (column ^ 7))) ? 1 : 0] ^ (drawcursor ? 0b1111 : 0);
+                    = cols[(font[chr + cga->fontbase][cga->scanline & 7] & (1 << (column ^ 7))) ? 1 : 0] ^ (drawcursor ? 0b1111 : 0);
                 
                 if (cga_lightpen_enabled && !cga->lp_latch_found && mouse_tablet_in_proximity > 0 && cga_is_in_lightpen(cga, (x * 8) + column + 8, line)) {
                     cga->lp_latch_found_y = line;
@@ -422,7 +423,7 @@ cga_render(cga_t *cga, int line)
             for (column = 0; column < 8; column++) {
                 buffer32->line[line][(x * 16) + (column << 1) + 8]
                     = buffer32->line[line][(x * 16) + (column << 1) + 8 + 1]
-                    = (cols[(fontdat[chr + cga->fontbase][cga->scanline & 7] & (1 << (column ^ 7))) ? 1 : 0] ^ (drawcursor ? 0b1111 : 0));
+                    = (cols[(font[chr + cga->fontbase][cga->scanline & 7] & (1 << (column ^ 7))) ? 1 : 0] ^ (drawcursor ? 0b1111 : 0));
 
                 
                 if (cga_lightpen_enabled && !cga->lp_latch_found && mouse_tablet_in_proximity > 0 && (cga_is_in_lightpen(cga, (x * 16) + (column << 1) + 8, line) || cga_is_in_lightpen(cga, (x * 16) + (column << 1) + 8 + 1, line))) {

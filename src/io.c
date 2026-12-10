@@ -64,6 +64,7 @@ typedef struct io_trap_s {
 
 uint8_t initialized = 0;
 io_t   *io[NPORTS];
+uint32_t io_access_sequence;
 io_t   *io_last[NPORTS];
 uint8_t io_turbo_map[NPORTS >> 3];
 int io_turbo_throttle = 0;
@@ -505,6 +506,7 @@ inb(uint16_t port)
     io_t   *p;
 #endif
 
+    ++io_access_sequence;
     io_port = port;
     io_cycle = 1;
     io_cycle_smi = 0;
@@ -542,6 +544,7 @@ outb(uint16_t port, uint8_t val)
     uint8_t qfound = 0;
 #endif
 
+    ++io_access_sequence;
     io_port = port;
     io_cycle = 1;
     io_cycle_smi = 0;
@@ -608,6 +611,7 @@ inw(uint16_t port)
 #endif
     uint8_t  ret8[2];
 
+    ++io_access_sequence;
     io_port = port;
     io_cycle = 1;
     io_cycle_smi = 0;
@@ -704,6 +708,7 @@ outw(uint16_t port, uint16_t val)
     uint8_t qfound = 0;
 #endif
 
+    ++io_access_sequence;
     io_port = port;
     io_cycle = 1;
     io_cycle_smi = 0;
@@ -788,6 +793,7 @@ inl(uint16_t port)
     uint8_t  qfound = 0;
 #endif
 
+    ++io_access_sequence;
     io_port = port;
     io_cycle = 1;
     io_cycle_smi = 0;
@@ -910,6 +916,7 @@ outl(uint16_t port, uint32_t val)
     uint8_t qfound = 0;
 #endif
 
+    ++io_access_sequence;
     io_port = port;
     io_cycle = 1;
     io_cycle_smi = 0;

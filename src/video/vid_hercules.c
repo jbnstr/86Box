@@ -34,8 +34,8 @@
 
 static video_timings_t timing_hercules = { .type = VIDEO_ISA, .write_b = 8, .write_w = 16, .write_l = 32, .read_b = 8, .read_w = 16, .read_l = 32 };
 
-static void
-recalc_timings(hercules_t *dev)
+void
+hercules_recalctimings(hercules_t *dev)
 {
     double disptime;
     double _dispontime;
@@ -44,15 +44,17 @@ recalc_timings(hercules_t *dev)
     disptime     = dev->crtc[0] + 1;
     _dispontime  = dev->crtc[1];
     _dispofftime = disptime - _dispontime;
-    _dispontime *= HERCCONST;
-    _dispofftime *= HERCCONST;
+    dev->dot_clock_ticks = dev->dot_clock_hz ?
+        (uint64_t) (cpuclock / dev->dot_clock_hz * (double) (1ULL << 32)) : HERCCONST;
+    _dispontime *= dev->dot_clock_ticks;
+    _dispofftime *= dev->dot_clock_ticks;
 
     if (dev->ctrl & 0x02) {
         _dispontime *= 16;
         _dispofftime *= 16;
     } else {
-        _dispontime *= 9;
-        _dispofftime *= 9;
+        _dispontime *= dev->text_dots;
+        _dispofftime *= dev->text_dots;
     }
 
     dev->dispontime  = (uint64_t) (int64_t) (_dispontime);
@@ -98,7 +100,7 @@ hercules_out(uint16_t addr, uint8_t val, void *priv)
             if (old != val) {
                 if ((dev->crtcreg < 0xe) || (dev->crtcreg > 0x10)) {
                     dev->fullchange = changeframecount;
-                    recalc_timings(dev);
+                    hercules_recalctimings(dev);
                 }
             }
             break;
@@ -120,7 +122,7 @@ hercules_out(uint16_t addr, uint8_t val, void *priv)
             dev->ctrl = (dev->ctrl & 0x82) | (val & 0x7d);
 
             if (old ^ val)
-                recalc_timings(dev);
+                hercules_recalctimings(dev);
             break;
 
         case 0x03b9:
@@ -145,7 +147,7 @@ hercules_out(uint16_t addr, uint8_t val, void *priv)
             else
                 mem_mapping_set_addr(&dev->mapping, 0xb0000, 0x08000);
             if (old ^ val)
-                recalc_timings(dev);
+                hercules_recalctimings(dev);
             break;
 
         default:
@@ -258,7 +260,7 @@ hercules_render_overscan_left(hercules_t *dev)
     if (dev->ctrl & 0x02)
         width = (((uint32_t) dev->crtc[1]) << 4);
     else
-        width = (((uint32_t) dev->crtc[1]) * 9);
+        width = (((uint32_t) dev->crtc[1]) * dev->text_dots);
 
     if ((dev->displine + 14) < 0)
         return;
@@ -278,7 +280,7 @@ hercules_render_overscan_right(hercules_t *dev)
     if (dev->ctrl & 0x02)
         width = (((uint32_t) dev->crtc[1]) << 4);
     else
-        width = (((uint32_t) dev->crtc[1]) * 9);
+        width = (((uint32_t) dev->crtc[1]) * dev->text_dots);
 
     if ((dev->displine + 14) < 0)
         return;
@@ -290,10 +292,11 @@ hercules_render_overscan_right(hercules_t *dev)
         buffer32->line[dev->displine + 14][8 + width + i] = 0x00000000;
 }
 
-static void
+void
 hercules_poll(void *priv)
 {
     hercules_t *dev = (hercules_t *) priv;
+    const uint8_t (*font)[16] = dev->font ? dev->font : fontdatm;
     uint8_t     chr;
     uint8_t     attr;
     uint16_t    cursoraddr;
@@ -359,17 +362,18 @@ hercules_poll(void *priv)
                     drawcursor = ((dev->memaddr == cursoraddr) && dev->cursorvisible && dev->cursoron);
                     blink      = ((dev->blink & 16) && (dev->ctrl & 0x20) && (attr & 0x80) && !drawcursor);
 
+                    const uint8_t glyph = dev->scanline < 16 ? font[chr][dev->scanline] : 0;
                     if (dev->scanline == 12 && ((attr & 7) == 1)) {
-                        for (c = 0; c < 9; c++)
-                            buffer32->line[dev->displine + 14][(x * 9) + c + 8] = dev->cols[attr][blink][1];
+                        for (c = 0; c < dev->text_dots; c++)
+                            buffer32->line[dev->displine + 14][(x * dev->text_dots) + c + 8] = dev->cols[attr][blink][1];
                     } else {
                         for (c = 0; c < 8; c++)
-                            buffer32->line[dev->displine + 14][(x * 9) + c + 8] = dev->cols[attr][blink][(fontdatm[chr][dev->scanline] & (1 << (c ^ 7))) ? 1 : 0];
+                            buffer32->line[dev->displine + 14][(x * dev->text_dots) + c + 8] = dev->cols[attr][blink][(glyph & (1 << (c ^ 7))) ? 1 : 0];
 
-                        if ((chr & ~0x1f) == 0xc0)
-                            buffer32->line[dev->displine + 14][(x * 9) + 8 + 8] = dev->cols[attr][blink][fontdatm[chr][dev->scanline] & 1];
-                        else
-                            buffer32->line[dev->displine + 14][(x * 9) + 8 + 8] = dev->cols[attr][blink][0];
+                        if (dev->text_dots == 9) {
+                            const int extend = (chr & ~0x1f) == 0xc0 && (glyph & 1);
+                            buffer32->line[dev->displine + 14][(x * dev->text_dots) + 16] = dev->cols[attr][blink][extend];
+                        }
                     }
                     if (dev->ctrl2 & 0x01)
                         dev->memaddr = (dev->memaddr + 1) & 0x3fff;
@@ -377,8 +381,8 @@ hercules_poll(void *priv)
                         dev->memaddr = (dev->memaddr + 1) & 0x7ff;
 
                     if (drawcursor) {
-                        for (c = 0; c < 9; c++)
-                            buffer32->line[dev->displine + 14][(x * 9) + c + 8] ^= dev->cols[attr][0][1];
+                        for (c = 0; c < dev->text_dots; c++)
+                            buffer32->line[dev->displine + 14][(x * dev->text_dots) + c + 8] ^= dev->cols[attr][0][1];
                     }
                 }
             }
@@ -388,10 +392,10 @@ hercules_poll(void *priv)
             if (dev->ctrl & 0x02)
                 x = dev->crtc[1] << 4;
             else
-                x = dev->crtc[1] * 9;
+                x = dev->crtc[1] * dev->text_dots;
 
             video_process_8(x + 16, dev->displine + 14);
-            video_lightpen_check_trigger_strobe(8, dev->displine + 14, 0, dev->firstline + 14, 1. / (HERCCONST / (cpuclock * (double) (1ULL << 32))), monitor_index_global);
+            video_lightpen_check_trigger_strobe(8, dev->displine + 14, 0, dev->firstline + 14, 1. / (dev->dot_clock_ticks / (cpuclock * (double) (1ULL << 32))), monitor_index_global);
         }
         dev->scanline = scanline_old;
 
@@ -469,7 +473,7 @@ hercules_poll(void *priv)
                     if (dev->ctrl & 0x02)
                         x = dev->crtc[1] << 4;
                     else
-                        x = dev->crtc[1] * 9;
+                        x = dev->crtc[1] * dev->text_dots;
 
                     dev->lastline++;
                     y = (dev->lastline - dev->firstline);
@@ -546,6 +550,31 @@ hercules_poll(void *priv)
     VIDEO_MONITOR_EPILOGUE()
 }
 
+void
+hercules_init_palette(hercules_t *dev)
+{
+    for (uint16_t c = 0; c < 256; c++) {
+        dev->cols[c][0][0] = dev->cols[c][1][0] = dev->cols[c][1][1] = 16;
+
+        if (c & 0x08)
+            dev->cols[c][0][1] = 15 + 16;
+        else
+            dev->cols[c][0][1] = 7 + 16;
+    }
+    dev->cols[0x70][0][1] = 16;
+    dev->cols[0x70][0][0] = dev->cols[0x70][1][0] = dev->cols[0x70][1][1] = 16 + 15;
+    dev->cols[0xF0][0][1]                                                 = 16;
+    dev->cols[0xF0][0][0] = dev->cols[0xF0][1][0] = dev->cols[0xF0][1][1] = 16 + 15;
+    dev->cols[0x78][0][1]                                                 = 16 + 7;
+    dev->cols[0x78][0][0] = dev->cols[0x78][1][0] = dev->cols[0x78][1][1] = 16 + 15;
+    dev->cols[0xF8][0][1]                                                 = 16 + 7;
+    dev->cols[0xF8][0][0] = dev->cols[0xF8][1][0] = dev->cols[0xF8][1][1] = 16 + 15;
+    dev->cols[0x00][0][1] = dev->cols[0x00][1][1] = 16;
+    dev->cols[0x08][0][1] = dev->cols[0x08][1][1] = 16;
+    dev->cols[0x80][0][1] = dev->cols[0x80][1][1] = 16;
+    dev->cols[0x88][0][1] = dev->cols[0x88][1][1] = 16;
+}
+
 static void *
 hercules_init(UNUSED(const device_t *info))
 {
@@ -553,6 +582,8 @@ hercules_init(UNUSED(const device_t *info))
 
     dev = (hercules_t *) calloc(1, sizeof(hercules_t));
     dev->monitor_index = monitor_index_global;
+    dev->text_dots = 9;
+    hercules_recalctimings(dev);
 
     overscan_x = 16;
     overscan_y = 28;
@@ -591,26 +622,7 @@ hercules_init(UNUSED(const device_t *info))
                   hercules_out, NULL, NULL,
                   dev);
 
-    for (uint16_t c = 0; c < 256; c++) {
-        dev->cols[c][0][0] = dev->cols[c][1][0] = dev->cols[c][1][1] = 16;
-
-        if (c & 0x08)
-            dev->cols[c][0][1] = 15 + 16;
-        else
-            dev->cols[c][0][1] = 7 + 16;
-    }
-    dev->cols[0x70][0][1] = 16;
-    dev->cols[0x70][0][0] = dev->cols[0x70][1][0] = dev->cols[0x70][1][1] = 16 + 15;
-    dev->cols[0xF0][0][1]                                                 = 16;
-    dev->cols[0xF0][0][0] = dev->cols[0xF0][1][0] = dev->cols[0xF0][1][1] = 16 + 15;
-    dev->cols[0x78][0][1]                                                 = 16 + 7;
-    dev->cols[0x78][0][0] = dev->cols[0x78][1][0] = dev->cols[0x78][1][1] = 16 + 15;
-    dev->cols[0xF8][0][1]                                                 = 16 + 7;
-    dev->cols[0xF8][0][0] = dev->cols[0xF8][1][0] = dev->cols[0xF8][1][1] = 16 + 15;
-    dev->cols[0x00][0][1] = dev->cols[0x00][1][1] = 16;
-    dev->cols[0x08][0][1] = dev->cols[0x08][1][1] = 16;
-    dev->cols[0x80][0][1] = dev->cols[0x80][1][1] = 16;
-    dev->cols[0x88][0][1] = dev->cols[0x88][1][1] = 16;
+    hercules_init_palette(dev);
 
     overscan_x = overscan_y = 0;
 
@@ -652,7 +664,7 @@ speed_changed(void *priv)
 {
     hercules_t *dev = (hercules_t *) priv;
 
-    recalc_timings(dev);
+    hercules_recalctimings(dev);
 }
 
 static const device_config_t hercules_config[] = {

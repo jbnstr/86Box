@@ -36,6 +36,7 @@
 #include <86box/gameport.h>
 #include <86box/serial.h>
 #include <86box/sio.h>
+#include <86box/vid_pvc4.h>
 #include <86box/ibm_5161.h>
 #include <86box/inboard386.h>
 #include <86box/io.h>
@@ -2378,6 +2379,41 @@ static const device_config_t pc10iii_config[] = {
             { .files_no = 0 }
         }
     },
+    {
+        .name           = "video_charset",
+        .description    = "Character set (SW1)",
+        .type           = CONFIG_SELECTION,
+        .default_int    = 0,
+        .selection      = {
+            { .description = "USA/Europe (Off)", .value = 0 },
+            { .description = "Scandinavian (On)", .value = 1 },
+            { .description = "" }
+        }
+    },
+    {
+        .name           = "video_output",
+        .description    = "Output (SW2)",
+        .type           = CONFIG_SELECTION,
+        .default_int    = 1,
+        .selection      = {
+            { .description = "Monochrome (Off)", .value = 0 },
+            { .description = "Color (On)", .value = 1 },
+            { .description = "" }
+        }
+    },
+    {
+        .name           = "video_startup",
+        .description    = "Startup video (SW3/SW4)",
+        .type           = CONFIG_SELECTION,
+        .default_int    = 2,
+        .selection      = {
+            { .description = "Monochrome (Off/Off)", .value = 3 },
+            { .description = "80-column color (Off/On)", .value = 2 },
+            { .description = "40-column color (On/Off)", .value = 1 },
+            { .description = "Disabled (On/On)", .value = 0 },
+            { .description = "" }
+        }
+    },
     { .name = "", .description = "", .type = CONFIG_END }
     // clang-format on
 };
@@ -2396,6 +2432,10 @@ machine_xt_pc10iii_init(const machine_t *model)
 
     device_context(model->device);
     const char *fn = device_get_bios_file(model->device, device_get_config_bios("bios"), 0);
+    const int configured_startup = device_get_config_int_ex("video_startup", -1);
+    const int startup = configured_startup < 0 ? 2 : configured_startup & 3;
+    const int mono = !device_get_config_int("video_output");
+    const int scandinavian = !!device_get_config_int("video_charset");
     device_context_restore();
 
     /* Match the Configure dialog when the selected ROM is absent. */
@@ -2413,9 +2453,24 @@ machine_xt_pc10iii_init(const machine_t *model)
     if (bios_only || !ret)
         return ret;
 
-    device_add(&kbc_xt_fe2010_device);
+    void *kbd = device_add(&kbc_xt_fe2010_device);
     machine_xt_common_init(model, 0);
-    device_add(&pc10iii_io_device);
+
+    void *video = NULL;
+    if (gfxcard[0] == VID_INTERNAL && startup)
+        video = device_add_params(&pc10iii_pvc4_device,
+                                  (void *) (uintptr_t) ((mono ? PVC4_SWITCH_MONO : 0) |
+                                                       (scandinavian ? PVC4_SWITCH_SCANDINAVIAN : 0)));
+
+    /* SW3 feeds the lower video bit and SW4 the upper one. The BIOS
+       translates the mixed switch values to the IBM equipment encoding. */
+    int equipment = startup;
+    if (gfxcard[0] != VID_INTERNAL && configured_startup < 0)
+        equipment = video_is_mda() ? 3 : (video_is_cga() ? 2 : 0);
+    kbc_xt_set_video_switches(kbd, ((equipment & 1) << 5) | ((equipment & 2) << 3));
+
+    void *sio = device_add(&pc10iii_io_device);
+    pc10iii_io_set_video(sio, video, mono);
 
     return ret;
 }

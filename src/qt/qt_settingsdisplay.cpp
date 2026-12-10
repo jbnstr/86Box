@@ -14,6 +14,7 @@
  */
 #include <QDebug>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QMessageBox>
 #include <QStringBuilder>
 #include <QLineEdit>
@@ -29,6 +30,7 @@ extern "C" {
 #include <86box/vid_8514a_device.h>
 #include <86box/vid_xga_device.h>
 #include <86box/vid_ps55da2.h>
+#include <86box/vid_pvc4.h>
 #include <86box/vid_ddc.h>
 }
 
@@ -186,8 +188,11 @@ void
 SettingsDisplay::onCurrentMachineChanged(int machineId)
 {
     // win_settings_video_proc, WM_INITDIALOG
-    this->machineId   = machineId;
     auto curVideoCard = videoCard[0];
+    if (this->machineId != machineId && machine_get_vid_device(machineId) == &pc10iii_pvc4_device &&
+        !QFileInfo::exists(QString::fromUtf8(cfg_path)))
+        curVideoCard = VID_INTERNAL;
+    this->machineId = machineId;
 
     fillingVideo = true;
 

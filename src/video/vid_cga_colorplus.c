@@ -325,22 +325,10 @@ colorplus_poll(void *priv)
                     video_blit_memtoscreen(0, colorplus->cga.firstline - 4, xsize, (colorplus->cga.lastline - colorplus->cga.firstline) + 8);
                     frames++;
 
-                    video_res_x = xsize - 16;
+                    const int medium = !!(colorplus->control & COLORPLUS_320x200_MODE);
+                    video_res_x = (xsize - 16) / (medium ? 2 : 1);
                     video_res_y = ysize;
-                    if (colorplus->cga.cgamode & CGA_MODE_FLAG_HIGHRES) {
-                        video_res_x /= 8;
-                        video_res_y /= colorplus->cga.crtc[CGA_CRTC_MAX_SCANLINE_ADDR] + 1;
-                        video_bpp = 0;
-                    } else if (!(colorplus->cga.cgamode & CGA_MODE_FLAG_GRAPHICS)) {
-                        video_res_x /= 16;
-                        video_res_y /= colorplus->cga.crtc[CGA_CRTC_MAX_SCANLINE_ADDR] + 1;
-                        video_bpp = 0;
-                    } else if (!(colorplus->cga.cgamode & CGA_MODE_FLAG_HIGHRES_GRAPHICS)) {
-                        video_res_x /= 2;
-                        video_bpp = 2;
-                    } else {
-                        video_bpp = 1;
-                    }
+                    video_bpp = medium ? 4 : 2;
                 }
                 colorplus->cga.firstline = 1000;
                 colorplus->cga.lastline  = 0;
