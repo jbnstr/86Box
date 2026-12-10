@@ -112,6 +112,8 @@
 #define ST50X_BIOS_FILE    "roms/hdd/xta/ST05XBIO.BIN"
 #define PC5086_BIOS_FILE   "roms/machines/pc5086/c800.bin"
 
+#define XTA_TYPE_PC10III   6
+
 enum {
     STATE_IDLE = 0,
     STATE_RECV,
@@ -1055,9 +1057,14 @@ xta_init_common(const device_t *info, int type)
 
         case 2: /* EuroPC */
         case 5: /* Amstrad PC5086 */
+        case XTA_TYPE_PC10III:
             switch (dev->type) {
                 case 2:
                     dev->name     = "HD20";
+                    break;
+                case XTA_TYPE_PC10III:
+                    /* The system BIOS handles disk services. Keep option bit 6 high for IRQ5. */
+                    dev->name     = "PC10/20-III XTA";
                     break;
                 case 5:
                     dev->name     = "ST-50X PC5086";
@@ -1332,7 +1339,8 @@ xta_close(void *priv)
     for (uint8_t d = 0; d < XTA_NUM; d++) {
         drive = &dev->drives[d];
 
-        hdd_image_close(drive->hdd_num);
+        if (drive->present)
+            hdd_image_close(drive->hdd_num);
     }
 
     /* Release the device. */
@@ -1498,6 +1506,15 @@ const device_t xta_hd20_device = {
     .speed_changed = NULL,
     .force_redraw  = NULL,
     .config        = NULL
+};
+
+const device_t xta_pc10iii_device = {
+    .name          = "Commodore PC 10/20-III Onboard XTA",
+    .internal_name = "xta_pc10iii",
+    .flags         = DEVICE_ISA,
+    .local         = XTA_TYPE_PC10III,
+    .init          = xta_init,
+    .close         = xta_close
 };
 
 const device_t xta_st50x_device = {

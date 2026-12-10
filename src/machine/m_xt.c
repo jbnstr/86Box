@@ -2472,6 +2472,11 @@ machine_xt_pc10iii_init(const machine_t *model)
     void *sio = device_add(&pc10iii_io_device);
     pc10iii_io_set_video(sio, video, mono);
 
+    /* JMP208 B lets HDCS# and NDACK3# enable the U204 disk data transceiver.
+       JMP208 A holds U204 disabled, leaving the onboard XTA ports unclaimed. */
+    if (hdc_current[0] == HDC_INTERNAL)
+        device_add(&xta_pc10iii_device);
+
     return ret;
 }
 

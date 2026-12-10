@@ -245,6 +245,7 @@ SettingsStorageControllers::onCurrentMachineChanged(int machineId)
     QAbstractItemModel *hd_models[HDC_MAX]       = { 0 };
     int                 hd_removeRows_[HDC_MAX]  = { 0 };
     int                 hd_selectedRows[HDC_MAX] = { 0 };
+    const bool          pc10iii                  = machines[machineId].init == machine_xt_pc10iii_init;
 
     for (uint8_t i = 0; i < HDC_MAX; ++i) {
         hd_cbox[i]        = findChild<QComboBox *>(QString("comboBoxHD%1").arg(i + 1));
@@ -257,11 +258,19 @@ SettingsStorageControllers::onCurrentMachineChanged(int machineId)
         if (hdc.available && device_is_valid(hdc.dev, machineId)) {
             for (uint8_t i = 0; i < HDC_MAX; ++i) {
                 /* Skip "internal" if machine doesn't have it. */
-                if ((hdc.id == 1) && ((i > 0) || (machine_has_flags(machineId, MACHINE_HDC) == 0)))
+                if ((hdc.id == HDC_INTERNAL) && ((i > 0) || (machine_has_flags(machineId, MACHINE_HDC) == 0)))
                     continue;
 
-                int row = hd_rows[i].add(hdc.name, hdc.id);
-                scHD[i]->addDevice(nullptr, hdc.name);
+                QString name = hdc.name;
+                if (pc10iii && i == 0) {
+                    if (hdc.id == HDC_INTERNAL)
+                        name = tr("Internal XTA (JMP208 B)");
+                    else if (hdc.id == HDC_NONE)
+                        name = tr("None (JMP208 A)");
+                }
+
+                int row = hd_rows[i].add(name, hdc.id);
+                scHD[i]->addDevice(nullptr, name);
 
                 if (hdc.id == hdcCurrent[i])
                     hd_selectedRows[i] = row - hd_removeRows_[i];

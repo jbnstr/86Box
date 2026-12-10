@@ -1630,6 +1630,16 @@ load_usb_flash_drives(void)
     }
 }
 
+static int
+default_hdc(int slot)
+{
+    /* The PC 10-III ships with JMP208 in position A. */
+    if (slot == 0 && machine_has_flags(machine, MACHINE_HDC) && machines[machine].init != machine_xt_pc10iii_init)
+        return HDC_INTERNAL;
+
+    return HDC_NONE;
+}
+
 /* Load "Storage Controllers" section. */
 static void
 load_storage_controllers(void)
@@ -1703,17 +1713,14 @@ load_storage_controllers(void)
     /* Backwards compatibility for single HDC and standalone tertiary/quaternary IDE from v4.2 and older. */
     const char *legacy_cards[] = { NULL, "ide_ter", "ide_qua" };
     p = ini_section_get_string(cat, "hdc", NULL);
-    for (int i = !(p || machine_has_flags(machine, MACHINE_HDC)), j = 0; i < (sizeof(legacy_cards) / sizeof(legacy_cards[0])); i++) {
+    for (int i = !(p || default_hdc(0) == HDC_INTERNAL), j = 0; i < (sizeof(legacy_cards) / sizeof(legacy_cards[0])); i++) {
         if (!legacy_cards[i] || (ini_section_get_int(cat, legacy_cards[i], 0) == 1)) {
             /* Migrate to the first available HDC slot. */
             for (; j < (sizeof(hdc_current) / sizeof(hdc_current[0])); j++) {
                 if (hdc_current[j] == -1) {
                     if (!legacy_cards[i]) {
                         if (!p) {
-                            if ((j == 0) && machine_has_flags(machine, MACHINE_HDC))
-                                hdc_current[j] = 1;
-                            else
-                                hdc_current[j] = 0;
+                            hdc_current[j] = default_hdc(j);
                         } else if (!strcmp(p, "xtide_plus")) {
                             hdc_current[j] = hdc_get_from_internal_name("xtide");
                             sprintf(temp, "PC/XT XTIDE #%i", j + 1);
@@ -1738,12 +1745,8 @@ load_storage_controllers(void)
     ini_section_delete_var(cat, "hdc");
 
     for (int c = min; c < HDC_MAX; c++) {
-        if (hdc_current[c] == -1) {
-            if ((c == 0) && machine_has_flags(machine, MACHINE_HDC))
-                hdc_current[c] = 1;
-            else
-                hdc_current[c] = 0;
-        }
+        if (hdc_current[c] == -1)
+            hdc_current[c] = default_hdc(c);
     }
 
     p = ini_section_get_string(cat, "cdrom_interface", NULL);
@@ -4551,7 +4554,6 @@ save_storage_controllers(void)
     ini_section_t cat = ini_find_or_create_section(config, "Storage controllers");
     char          temp[512];
     int           c;
-    char          *def_hdc;
 
     ini_section_delete_var(cat, "scsicard");
 
@@ -4577,12 +4579,7 @@ save_storage_controllers(void)
     for (c = 0; c < HDC_MAX; c++) {
         sprintf(temp, "hdc_%d", c + 1);
 
-        if ((c == 0) && machine_has_flags(machine, MACHINE_HDC))
-            def_hdc = "internal";
-        else
-            def_hdc = "none";
-
-        if (!strcmp(hdc_get_internal_name(hdc_current[c]), def_hdc) || ((c > 0) && (hdc_current[c] == 1)))
+        if (hdc_current[c] == default_hdc(c) || ((c > 0) && (hdc_current[c] == HDC_INTERNAL)))
             ini_section_delete_var(cat, temp);
         else
             ini_section_set_string(cat, temp,
